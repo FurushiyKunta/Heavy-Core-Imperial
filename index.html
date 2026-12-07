@@ -3720,7 +3720,7 @@ try {
   }
   const ship = buildShip();
   function updateShip(x, y, sc, roll, yaw, barrier, visible) {
-    ship.visible = visible;
+    ship.visible = !!visible;
     if (!visible) return;
     ship.position.set(x, Y(y), 0); ship.scale.setScalar(sc);
     ship.rotation.set(roll, yaw, 0);
@@ -4432,7 +4432,7 @@ try {
         spiderLegs(e).forEach((l, i) => {
           const L = u.legs[i], [hx, hy] = rel(l.hip), [kx, ky] = rel(l.knee), [tx, ty] = rel(l.tip);
           L.a.position.set(hx, hy, 0); L.a.rotation.z = Math.atan2(ky - hy, kx - hx); L.a.scale.x = Math.hypot(kx - hx, ky - hy);
-          L.b.visible = L.j.visible = L.ring.visible = l.alive;
+          L.b.visible = L.j.visible = L.ring.visible = !!l.alive;
           if (l.alive) {
             L.b.position.set(kx, ky, 0); L.b.rotation.z = Math.atan2(ty - ky, tx - kx); L.b.scale.x = Math.hypot(tx - kx, ty - ky);
             L.j.position.set(kx, ky, 2); L.ring.position.set(kx, ky, 0); L.ring.rotation.y = frame * 0.05 + i;
@@ -4548,7 +4548,8 @@ try {
       const t = terr[i]; t.m.visible = t.line.visible = !!s; if (!s) t.seams.visible = false;
       if (s) buildTerrain(t, s[0], s[1], st);
     });
-    wallsO.forEach((t, i) => { const on = playing && vmode; t.m.visible = t.line.visible = on; t.seams.visible = false; if (on) buildWall(t, i ? 1 : -1, st); });
+    // visible は必ず true/false にする(three.js は === false のときだけ描かない。0 だと描かれて、7面の壁が次のステージに残った 2026-12-07)
+    wallsO.forEach((t, i) => { const on = !!(playing && vmode); t.m.visible = t.line.visible = on; t.seams.visible = false; if (on) buildWall(t, i ? 1 : -1, st); });
 
     // 自機とオプション
     if (state === 'title') {
