@@ -16,6 +16,10 @@ canvas{display:block;position:absolute;left:0;top:0;touch-action:none;outline:no
 <body>
 <canvas id="gl" style="pointer-events:none;z-index:0"></canvas>
 <canvas id="c" tabindex="0" style="z-index:1"></canvas>
+<!-- マルモサーバーのスマホ用ビューの中だけ、タイトル画面に GitHub Pages 版を新しいタブで開くリンクを出す(2026-12-07)。
+     スマホ用ビューの中は同じタブで外へ移れないので target="_blank"。画面の上の端は押せないので、上から56px以上あける -->
+<a id="webLink" href="https://furushiykunta.github.io/Heavy-Core-Imperial/" target="_blank" rel="noopener"
+   style="display:none;position:absolute;z-index:5;right:calc(env(safe-area-inset-right, 0px) + 12px);top:calc(env(safe-area-inset-top, 0px) + 56px);min-height:44px;box-sizing:border-box;padding:12px 14px;border-radius:10px;background:rgba(40,90,200,.72);border:1px solid rgba(160,220,255,.8);color:#fff;font:bold 13px system-ui,sans-serif;text-decoration:none;line-height:20px">WEB VERSION ↗</a>
 <script>
 "use strict";
 // ===== 基本設定 =====
@@ -23,9 +27,21 @@ const W = 480, H = 270, SCR = 1, STAGE_LEN = 60 * 70, SENS = 1.4;
 const JP = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif';
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 let scale = 1, offX = 0, offY = 0, dpr = 1, ww = 0, wh = 0;
+// iPhone の切り欠き・角の丸み・ホームバーの余白(セーフエリア)。画面の端に置くボタンはこの内側に置く(2026-12-07: Safari の横向きで
+// POWER・FORM が切り欠きの下に隠れた。viewport-fit=cover で画面いっぱいに描いているため)
+const SA = { t: 0, r: 0, b: 0, l: 0 };
+const saProbe = (() => { try { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; document.body.appendChild(d); return d; } catch (e) { return null; } })();
+function readSafeArea() {
+  if (!saProbe || typeof getComputedStyle !== 'function') return;
+  const cs = getComputedStyle(saProbe);
+  SA.t = parseFloat(cs.paddingTop) || 0; SA.r = parseFloat(cs.paddingRight) || 0; SA.b = parseFloat(cs.paddingBottom) || 0; SA.l = parseFloat(cs.paddingLeft) || 0;
+}
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
-  ww = innerWidth; wh = innerHeight;
+  readSafeArea();
+  // 見えている大きさ(Safari のツールバーで隠れた分を除く)
+  const vv = window.visualViewport;
+  ww = Math.round(vv ? vv.width : innerWidth); wh = Math.round(vv ? vv.height : innerHeight);
   scale = Math.min(ww / W, wh / H);
   cv.width = Math.floor(ww * dpr); cv.height = Math.floor(wh * dpr);
   cv.style.width = ww + 'px'; cv.style.height = wh + 'px';
@@ -35,6 +51,8 @@ function resize() {
   if (window.R3 && window.R3.resize) window.R3.resize();
 }
 addEventListener('resize', resize); resize();
+if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+addEventListener('orientationchange', () => { setTimeout(resize, 300); setTimeout(resize, 800); }); // 向きを変えた直後は大きさが古いことがある
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -700,11 +718,11 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 
 let drag = null;
-const powerBtn = () => ({ x: ww - 36, y: wh - 36, r: 23 }); // 2026-11-25 に半分の大きさに
-const formBtn = () => ({ x: ww - 36, y: wh - 36 - 23 - 12 - 19, r: 19 }); // フォーメーション切り替え。POWERの真上
+const powerBtn = () => ({ x: ww - 36 - SA.r, y: wh - 36 - SA.b, r: 23 }); // 2026-11-25 に半分の大きさに。セーフエリアの内側
+const formBtn = () => ({ x: ww - 36 - SA.r, y: wh - 36 - SA.b - 23 - 12 - 19, r: 19 }); // フォーメーション切り替え。POWERの真上
 // 一時停止ボタンはゲーム画面の右上の内側。画面の角ぎりぎり(上から30px)だとリモートアプリで押せなかったので、上は最低50px空ける
-const pauseBtn = () => ({ x: Math.min(ww, offX + W * scale) - 30, y: Math.max(offY, 50) + 26, r: 20 });
-const muteBtn = () => ({ x: 34, y: 30, r: 24 });
+const pauseBtn = () => ({ x: Math.min(ww - SA.r, offX + W * scale) - 30, y: Math.max(offY, 50, SA.t) + 26, r: 20 });
+const muteBtn = () => ({ x: 34 + SA.l, y: 30 + SA.t, r: 24 });
 const inBtn = (b, x, y) => Math.hypot(x - b.x, y - b.y) < b.r + 8;
 
 cv.addEventListener('pointerdown', e => {
@@ -3407,8 +3425,16 @@ function drawTitle(is3d) {
   if (!muted && ac && ac.state !== 'running') { ctx.fillStyle = '#ffb080'; ctx.fillText('SOUND STOPPED (' + ac.state + ') - TAP TO RESUME', W / 2, 260); }
 }
 
+// GitHub Pages 版へのリンク(マルモサーバーの中のタイトル画面だけ)
+const webLink = document.getElementById('webLink');
+let webLinkOn = false;
+function updateWebLink() {
+  const on = !!V && state === 'title' && helpPage < 0;
+  if (on !== webLinkOn && webLink) { webLinkOn = on; webLink.style.display = on ? 'block' : 'none'; }
+}
 // 画面座標のボタン(スマホ用)
 function drawScreenUI() {
+  updateWebLink();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (state === 'title' && helpPage < 0) {
