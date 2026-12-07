@@ -8,6 +8,10 @@
 <meta name="apple-mobile-web-app-title" content="HEAVY CORE">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
+<!-- Android(Chrome)でホーム画面に追加したとき全画面で開くための設定(2026-12-07) -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 canvas{display:block;position:absolute;left:0;top:0;touch-action:none;outline:none}
@@ -736,6 +740,7 @@ cv.addEventListener('pointerdown', e => {
     return;
   }
   if (state === 'title' && boxAt([HOWTO_BTN], (x - offX) / scale, (y - offY) / scale)) { helpPage = 0; return; }
+  if (state === 'title' && showHomeBtn() && boxAt([HOME_BTN], (x - offX) / scale, (y - offY) / scale)) { helpPage = HOME_PAGE; return; }
   if (state === 'title') {
     if (inBtn(muteBtn(), x, y)) { muted = !muted; sset('coreimp_mute', muted ? '1' : '0'); return; }
     const lx = (x - offX) / scale, ly = (y - offY) / scale, mi = modeAt(lx, ly);
@@ -821,10 +826,25 @@ const HELP = [
     ['MISS', 'パワーアップがなくなり、カプセルが最大3個落ちる。'],
     ['1UP', '20,000点、そのあと50,000点ごと。'],
   ] },
+  // ホーム画面への追加(2026-12-07)。タイトルの ADD TO HOME はこのページ(最後)を開く
+  { t: 'ADD TO HOME SCREEN', rows: [
+    ['', 'ホーム画面から開くと、ブラウザのバーなしの全画面。'],
+    ['IPHONE', 'Safari で開く(アプリ内ならコンパスのマーク)。'],
+    ['', '共有ボタン →「ホーム画面に追加」→「追加」。'],
+    ['ANDROID', 'Chrome で開き、右上の ⋮ のメニューを押す。'],
+    ['', '「ホーム画面に追加」か「アプリをインストール」。'],
+    ['NOTE', '横向きで遊ぶ。iPhone はホーム画面版の記録が'],
+    ['', 'Safari とは別になる(ハイスコアは引き継がない)。'],
+  ] },
 ];
+const HOME_PAGE = HELP.length - 1;
+// すでにホーム画面から開いている(全画面)ときは ADD TO HOME を出さない。スマホ用ビューの中でも出さない
+const isStandalone = () => { try { return !!(navigator.standalone || (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches))); } catch (e) { return false; } };
+const showHomeBtn = () => !V && !isStandalone();
 // 画面の論理座標の四角いボタン { id, x, y, w, h }
 const boxAt = (list, lx, ly) => { for (const b of list) if (lx >= b.x - 4 && lx <= b.x + b.w + 4 && ly >= b.y - 4 && ly <= b.y + b.h + 4) return b.id || true; return null; };
 const HOWTO_BTN = { id: 'howto', x: 24, y: 84, w: 120, h: 22 };
+const HOME_BTN = { id: 'home', x: 150, y: 84, w: 104, h: 22 }; // HOW TO PLAY の右(下だとタイトルの自機と重なる)
 // 閉じるボタンは下の真ん中(2026-12-07: 右上の × はリモートアプリで画面の上の端が押せず、効かなかった)
 const HELP_BTNS = [{ id: 'prev', x: 40, y: 222, w: 90, h: 26 }, { id: 'next', x: 350, y: 222, w: 90, h: 26 }, { id: 'close', x: 190, y: 222, w: 100, h: 26 }];
 const PAUSE_BTNS = [{ id: 'resume', x: 70, y: 148, w: 100, h: 26 }, { id: 'help', x: 180, y: 148, w: 120, h: 26 }, { id: 'title', x: 310, y: 148, w: 100, h: 26 }];
@@ -3421,6 +3441,7 @@ function drawTitle(is3d) {
   ctx.textAlign = 'center'; ctx.font = '9px ' + JP; ctx.fillStyle = '#9ab';
   ctx.fillText('DRAG TO MOVE - SHOTS ARE AUTOMATIC - CONTROLS AND RULES: HOW TO PLAY', W / 2, 240);
   drawBtn(HOWTO_BTN, 'HOW TO PLAY', true);
+  if (showHomeBtn()) drawBtn(HOME_BTN, 'ADD TO HOME', false);
   if (helpPage >= 0) drawHelp();
   if (!muted && ac && ac.state !== 'running') { ctx.fillStyle = '#ffb080'; ctx.fillText('SOUND STOPPED (' + ac.state + ') - TAP TO RESUME', W / 2, 260); }
 }
